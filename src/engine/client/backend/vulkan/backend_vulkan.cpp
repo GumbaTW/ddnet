@@ -1045,6 +1045,7 @@ private:
 	VkSwapchainKHR m_VKSwapChain = VK_NULL_HANDLE;
 	std::vector<VkImage> m_vSwapChainImages;
 	uint32_t m_SwapChainImageCount = 0;
+	bool m_NvidiaWayland = false;
 
 	std::vector<SStreamMemory<SFrameBuffers>> m_vStreamedVertexBuffers;
 	std::vector<SStreamMemory<SFrameUniformBuffers>> m_vStreamedUniformBuffers;
@@ -4150,9 +4151,14 @@ public:
 		return true;
 	}
 
-	uint32_t GetNumberOfSwapImages(const VkSurfaceCapabilitiesKHR &VKCapabilities)
+	uint32_t GetNumberOfSwapImages(const VkSurfaceCapabilitiesKHR &VKCapabilities, VkPresentModeKHR PresentMode)
 	{
 		uint32_t ImgNumber = VKCapabilities.minImageCount + 1;
+		// NVIDIA Wayland fullscreen can block in image acquisition with only three swapchain images.
+		// Request a fourth for non-FIFO modes, including when a window later enters fullscreen.
+		if(m_NvidiaWayland && (PresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR || PresentMode == VK_PRESENT_MODE_MAILBOX_KHR))
+			ImgNumber = std::max(ImgNumber, 4u);
+
 		if(IsVerbose())
 		{
 			log_debug("gfx/vulkan", "Minimal swap image count: %u", VKCapabilities.minImageCount);
@@ -4284,7 +4290,7 @@ public:
 		if(!GetPresentationMode(PresentMode))
 			return false;
 
-		uint32_t SwapImgCount = GetNumberOfSwapImages(VKSurfCap);
+		uint32_t SwapImgCount = GetNumberOfSwapImages(VKSurfCap, PresentMode);
 
 		m_VKSwapImgAndViewportExtent = GetSwapImageSize(VKSurfCap);
 
@@ -5742,6 +5748,8 @@ public:
 
 		if(!SelectGpu(pRendererString, pVendorString, pVersionString))
 			return -1;
+		const bool IsWayland = std::find(vVKExtensions.begin(), vVKExtensions.end(), "VK_KHR_wayland_surface") != vVKExtensions.end();
+		m_NvidiaWayland = IsWayland && str_comp(pVendorString, "NVIDIA") == 0;
 
 		if(!CreateLogicalDevice(vVKLayers))
 			return -1;
