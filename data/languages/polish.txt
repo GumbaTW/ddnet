@@ -2640,12 +2640,39 @@ Always predict frozen players
 No country flags match your filter criteria
 == Żadna flaga nie odpowiada twoim kryteriom
 
+Hold Shift to be more precise.
+== Przytrzymaj shift, aby być bardziej precyzyjnym.
+
+Dummy is not connected
+== Kukła nie jest połączona
+
 [Important alert message]
 Tap to dismiss…
-== 
+== stuknij, aby odrzucić…
 
 Initializing layers
-== 
+== Wczytywanie warstw
+
+Credits
+== Twórcy
+
+Teleport to cursor
+== Teleportuj do kursora
+
+Teleport dummy to cursor
+== Teleportuj kukłę do kursora
+
+Practice
+== Practice
+
+Join
+== Dołącz
+
+not bound
+== Nie przypisany
+
+Show cursor
+== Pokaż kursor
 
 [Direct touch input]
 Relative aim
@@ -2695,16 +2722,4 @@ Virtual joystick which always uses hook.
 == 
 
 The extra menu with the given number is activated.
-== 
-
-Credits
-== 
-
-Join
-== 
-
-'%s' not bound.
-== 
-
-Press '%s' to show cursor.
 == 

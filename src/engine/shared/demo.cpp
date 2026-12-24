@@ -390,6 +390,7 @@ int CDemoRecorder::Stop(IDemoRecorder::EStopMode Mode, const char *pTargetFilena
 			log_error_color(DEMO_PRINT_COLOR, "demo_recorder", "Could not remove demo file '%s'.", m_aCurrentFilename);
 			return -1;
 		}
+		log_info_color(DEMO_PRINT_COLOR, "demo_recorder", "Stopped recording to '%s' (deleted)", m_aCurrentFilename);
 	}
 	else if(pTargetFilename[0] != '\0')
 	{
@@ -398,9 +399,13 @@ int CDemoRecorder::Stop(IDemoRecorder::EStopMode Mode, const char *pTargetFilena
 			log_error_color(DEMO_PRINT_COLOR, "demo_recorder", "Could not move demo file '%s' to '%s'.", m_aCurrentFilename, pTargetFilename);
 			return -1;
 		}
+		log_info_color(DEMO_PRINT_COLOR, "demo_recorder", "Stopped recording to '%s'", pTargetFilename);
+	}
+	else
+	{
+		log_info_color(DEMO_PRINT_COLOR, "demo_recorder", "Stopped recording to '%s'", m_aCurrentFilename);
 	}
 
-	log_info_color(DEMO_PRINT_COLOR, "demo_recorder", "Stopped recording to '%s'", m_aCurrentFilename);
 	return 0;
 }
 
@@ -708,12 +713,11 @@ void CDemoPlayer::DoTick()
 			}
 			else
 			{
-				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
-
+				GotSnapshot = true;
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, &m_Snapshot, DataSize);
-				GotSnapshot = true;
+				if(m_pListener)
+					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
 			}
 		}
 		else if(ChunkType == CHUNKTYPE_SNAPSHOT)
@@ -727,7 +731,6 @@ void CDemoPlayer::DoTick()
 			else
 			{
 				GotSnapshot = true;
-
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, m_aChunkData, DataSize);
 				if(m_pListener)
@@ -1345,7 +1348,7 @@ public:
 	int m_StartTick;
 	int m_EndTick;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(const void *pData, int Size) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 
@@ -1355,7 +1358,7 @@ public:
 			m_pDemoRecorder->RecordSnapshot(pInfo->m_Info.m_CurrentTick, pData, Size);
 	}
 
-	void OnDemoPlayerMessage(void *pData, int Size) override
+	void OnDemoPlayerMessage(const void *pData, int Size) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 

@@ -15,7 +15,7 @@
 
 #include <memory>
 
-static const char *TOOL_NAME = "demo_extract_chat";
+static constexpr const char *const TOOL_NAME = "demo_extract_chat";
 
 class CClientSnapshotHandler
 {
@@ -40,7 +40,7 @@ public:
 		}
 	}
 
-	int UnpackAndValidateSnapshot(CSnapshot *pFrom, CSnapshotBuffer *pTo)
+	int UnpackAndValidateSnapshot(const CSnapshot *pFrom, CSnapshotBuffer *pTo)
 	{
 		CUnpacker Unpacker;
 		CSnapshotBuilder Builder;
@@ -119,10 +119,10 @@ public:
 		}
 	}
 
-	void OnDemoPlayerSnapshot(void *pData, int Size)
+	void OnDemoPlayerSnapshot(const void *pData, int Size)
 	{
 		CSnapshotBuffer AltSnapBuffer;
-		const int AltSnapSize = UnpackAndValidateSnapshot((CSnapshot *)pData, &AltSnapBuffer);
+		const int AltSnapSize = UnpackAndValidateSnapshot(static_cast<const CSnapshot *>(pData), &AltSnapBuffer);
 		if(AltSnapSize < 0)
 			return;
 
@@ -139,12 +139,12 @@ public:
 	CDemoPlayer *m_pDemoPlayer;
 	CClientSnapshotHandler *m_pClientSnapshotHandler;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(const void *pData, int Size) override
 	{
 		m_pClientSnapshotHandler->OnDemoPlayerSnapshot(pData, Size);
 	}
 
-	void OnDemoPlayerMessage(void *pData, int Size) override
+	void OnDemoPlayerMessage(const void *pData, int Size) override
 	{
 		CUnpacker Unpacker;
 		Unpacker.Reset(pData, Size);
@@ -152,9 +152,8 @@ public:
 
 		int Msg;
 		bool Sys;
-		CUuid Uuid;
 
-		int Result = UnpackMessageId(&Msg, &Sys, &Uuid, &Unpacker, &Packer);
+		int Result = UnpackMessageId(&Msg, &Sys, &Unpacker, &Packer);
 		if(Result == UNPACKMESSAGE_ERROR)
 			return;
 
@@ -282,7 +281,7 @@ int main(int argc, const char *argv[])
 
 	if(argc != 2)
 	{
-		log_error(TOOL_NAME, "Usage: %s <demo_filename>", TOOL_NAME);
+		log_error(TOOL_NAME, "Usage: %s <demo_filename>", argc > 0 ? argv[0] : TOOL_NAME);
 		return -1;
 	}
 
