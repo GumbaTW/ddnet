@@ -587,7 +587,7 @@ void CMenusSettingsControls::RenderSettingsMouse(CUIRect View)
 float CMenusSettingsControls::MeasureSettingsFastInputHeight() const
 {
 	float Height = BUTTON_HEIGHT;
-	if(g_Config.m_GcFastInput)
+	if(g_Config.m_ClFastInput)
 		Height += 2.0f * (BUTTON_HEIGHT + BUTTON_SPACING);
 	return Height;
 }
@@ -596,30 +596,38 @@ void CMenusSettingsControls::RenderSettingsFastInput(CUIRect View)
 {
 	CUIRect Button;
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
-	const bool WasEnabled = g_Config.m_GcFastInput != 0;
-	if(GameClient()->m_Menus.DoButton_CheckBox(&g_Config.m_GcFastInput, Localize("Enable fast input"), g_Config.m_GcFastInput, &Button))
-		g_Config.m_GcFastInput ^= 1;
-	Ui()->DoToolTip(&g_Config.m_GcFastInput, &Button, Localize("Predict from your current input before the next tick, so your tee reacts with less visual delay."));
+	const bool WasEnabled = g_Config.m_ClFastInput != 0;
+	if(GameClient()->m_Menus.DoButton_CheckBox(&g_Config.m_ClFastInput, Localize("Enable fast input"), g_Config.m_ClFastInput, &Button))
+		g_Config.m_ClFastInput ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClFastInput, &Button, Localize("Predict from your current input before the next tick, so your tee reacts with less visual delay."));
 	if(!WasEnabled)
 		return;
 
 	View.HSplitTop(BUTTON_SPACING, nullptr, &View);
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
-	CUIRect Label, Slider;
+	CUIRect Label, Slider, Minus, Plus;
 	Button.VSplitMid(&Label, &Slider, 5.0f);
-	int &Offset = g_Config.m_GcFastInputOffset;
+	Slider.VSplitLeft(BUTTON_HEIGHT, &Minus, &Slider);
+	Slider.VSplitRight(BUTTON_HEIGHT, &Slider, &Plus);
+	int &Amount = g_Config.m_ClFastInputAmount;
+	constexpr int Max = ConfigLimits::ClFastInputAmount.m_Max;
+	Amount = round_to_int(Ui()->DoScrollbarH(&Amount, &Slider, Amount / (float)Max) * Max);
+	if(Ui()->DoButton_FontIcon(&m_FastInputMinus, FontIcon::MINUS, 0, &Minus, BUTTONFLAG_LEFT) && Amount > 0)
+		--Amount;
+	if(Ui()->DoButton_FontIcon(&m_FastInputPlus, FontIcon::PLUS, 0, &Plus, BUTTONFLAG_LEFT) && Amount < Max)
+		++Amount;
+
+	const float Ms = FastInput::Milliseconds(Amount);
 	char aLabel[128];
-	str_format(aLabel, sizeof(aLabel), "%s: %.1f ms (%.3f %s)", Localize("Offset"), Offset / 10.0f, Offset / (float)FastInput::UNITS_PER_TICK, Localize("ticks"));
+	str_format(aLabel, sizeof(aLabel), "%.2f %s (%.*f ms)", FastInput::Ticks(Amount), Localize("ticks"), Ms == (int)Ms ? 0 : 1, Ms);
 	Ui()->DoLabel(&Label, aLabel, Label.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_ML);
-	const int Max = ConfigLimits::GcFastInputOffset.m_Max;
-	Offset = round_to_int(Ui()->DoScrollbarH(&Offset, &Slider, Offset / (float)Max) * Max);
-	Ui()->DoToolTip(&Offset, &Button, Localize("Higher offsets show movement earlier but can cause larger corrections."));
+	Ui()->DoToolTip(&Amount, &Button, Localize("Higher offsets show movement earlier but can cause larger corrections."));
 
 	View.HSplitTop(BUTTON_SPACING, nullptr, &View);
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
-	if(GameClient()->m_Menus.DoButton_CheckBox(&g_Config.m_GcFastInputOthers, Localize("Also apply to other players"), g_Config.m_GcFastInputOthers, &Button))
-		g_Config.m_GcFastInputOthers ^= 1;
-	Ui()->DoToolTip(&g_Config.m_GcFastInputOthers, &Button, Localize("Also move other players forward by the same amount."));
+	if(GameClient()->m_Menus.DoButton_CheckBox(&g_Config.m_ClFastInputOthers, Localize("Also apply to other players"), g_Config.m_ClFastInputOthers, &Button))
+		g_Config.m_ClFastInputOthers ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClFastInputOthers, &Button, Localize("Also move other players forward by the same amount."));
 }
 
 float CMenusSettingsControls::MeasureSettingsJoystickHeight() const

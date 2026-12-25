@@ -11,13 +11,16 @@
 
 namespace FastInput
 {
-// One DDNet tick is 200 tenths of a millisecond.
-constexpr int UNITS_PER_TICK = 10000 / SERVER_TICK_SPEED;
 constexpr int MAX_TICKS = 5;
 
-constexpr int LegacyOffset(int Mode, int Milliseconds, int Hundredths)
+constexpr float Ticks(int Hundredths)
 {
-	return Mode == 1 ? Hundredths * UNITS_PER_TICK / 100 : Milliseconds * 10;
+	return Hundredths / 100.0f;
+}
+
+constexpr float Milliseconds(int Hundredths)
+{
+	return Hundredths * 10.0f / (float)SERVER_TICK_SPEED;
 }
 
 inline int ExtraTicks(float Offset)

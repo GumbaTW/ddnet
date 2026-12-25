@@ -4,12 +4,12 @@
 
 #include <algorithm>
 
-TEST(FastInput, LegacySettingsPreserveLead)
+TEST(FastInput, FractionalTicks)
 {
-	EXPECT_EQ(FastInput::LegacyOffset(0, 100, 130), 1000);
-	EXPECT_EQ(FastInput::LegacyOffset(1, 50, 0), 0);
-	EXPECT_EQ(FastInput::LegacyOffset(1, 10, 137), 274);
-	const float Offset = FastInput::LegacyOffset(1, 10, 130) / (float)FastInput::UNITS_PER_TICK;
+	const float Offset = FastInput::Ticks(130);
+	EXPECT_FLOAT_EQ(Offset, 1.30f);
+	EXPECT_FLOAT_EQ(FastInput::Milliseconds(130), 26.0f);
+	EXPECT_FLOAT_EQ(FastInput::Milliseconds(131), 26.2f);
 	EXPECT_EQ(FastInput::ExtraTicks(Offset), 2);
 	int LargestTick = 0;
 	for(int Phase = 0; Phase < 1000; ++Phase)
@@ -28,11 +28,11 @@ TEST(FastInput, LegacySettingsPreserveLead)
 
 TEST(FastInput, EverySliderValueFitsThePredictionHorizon)
 {
-	for(int Amount = 0; Amount <= 1000; ++Amount)
+	for(int Amount = 0; Amount <= FastInput::MAX_TICKS * 100; ++Amount)
 	{
-		const float Offset = Amount / (float)FastInput::UNITS_PER_TICK;
+		const float Offset = FastInput::Ticks(Amount);
 		const int ExtraTicks = FastInput::ExtraTicks(Offset);
-		EXPECT_EQ(ExtraTicks, (Amount + 199) / 200);
+		EXPECT_EQ(ExtraTicks, (Amount + 99) / 100);
 		EXPECT_LE(ExtraTicks, FastInput::MAX_TICKS);
 		for(float Phase : {0.0f, 0.25f, 0.7f, std::nextafter(1.0f, 0.0f)})
 		{

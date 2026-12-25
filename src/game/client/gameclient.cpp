@@ -215,16 +215,6 @@ void CGameClient::OnConsoleInit()
 	Console()->Chain("cl_languagefile", ConchainLanguageUpdate, this);
 	Console()->Chain("cl_custom_font", ConchainCustomFont, this);
 
-	// Legacy settings files can contain both amounts in either order.
-	const auto MigrateOffset = [](IConsole::IResult *pResult, void *, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData) {
-		pfnCallback(pResult, pCallbackUserData);
-		if(pResult->NumArguments())
-			g_Config.m_GcFastInputOffset = FastInput::LegacyOffset(g_Config.m_GcFastInputMode, g_Config.m_GcFastInputAmount, g_Config.m_GcFastInputTicks);
-	};
-	Console()->Chain("gc_fast_input_amount", MigrateOffset, this);
-	Console()->Chain("gc_fast_input_ticks", MigrateOffset, this);
-	Console()->Chain("gc_fast_input_mode", MigrateOffset, this);
-
 	Console()->Chain("player_name", ConchainSpecialInfoupdate, this);
 	Console()->Chain("player_clan", ConchainSpecialInfoupdate, this);
 	Console()->Chain("player_country", ConchainSpecialInfoupdate, this);
@@ -2632,9 +2622,9 @@ void CGameClient::SimulatePredictionTick(CGameWorld &World, int Tick, CCharacter
 
 void CGameClient::UpdateFastInput()
 {
-	static_assert(ConfigLimits::GcFastInputOffset.m_Max <= FastInput::MAX_TICKS * FastInput::UNITS_PER_TICK);
+	static_assert(ConfigLimits::ClFastInputAmount.m_Max <= FastInput::MAX_TICKS * 100);
 	const int Base = Client()->PredGameTick(g_Config.m_ClDummy);
-	if(!g_Config.m_GcFastInput || !g_Config.m_GcFastInputOffset || !Predict() || m_IsDummySwapping ||
+	if(!g_Config.m_ClFastInput || !g_Config.m_ClFastInputAmount || !Predict() || m_IsDummySwapping ||
 		m_Snap.m_LocalClientId < 0 || m_PredictedTick != Base || m_PredictedWorld.GameTick() != Base ||
 		m_Chat.IsActive() || m_TwitchChat.IsActive() || m_Menus.IsActive())
 	{
@@ -2645,7 +2635,7 @@ void CGameClient::UpdateFastInput()
 	const int LocalTee = g_Config.m_ClDummy;
 	const int DummyTee = LocalTee ^ 1;
 	const int DummyId = PredictDummy() ? m_aLocalIds[DummyTee] : -1;
-	const int Ticks = FastInput::ExtraTicks(g_Config.m_GcFastInputOffset / (float)FastInput::UNITS_PER_TICK);
+	const int Ticks = FastInput::ExtraTicks(FastInput::Ticks(g_Config.m_ClFastInputAmount));
 	const std::array<int, 9> Settings = {
 		LocalTee, m_Snap.m_LocalClientId, DummyId, g_Config.m_ClSubTickAiming,
 		g_Config.m_ClDummyControl, g_Config.m_ClDummyCopyMoves, g_Config.m_ClDummyHammer,
@@ -3856,8 +3846,8 @@ void CGameClient::UpdateRenderedCharacters()
 	UpdateFastInput();
 	const int Base = Client()->PredGameTick(g_Config.m_ClDummy);
 	const int DummyId = PredictDummy() ? m_aLocalIds[!g_Config.m_ClDummy] : -1;
-	const int RemoteBase = m_FastInputTicks > 0 && g_Config.m_GcFastInputOthers ? Client()->GetPredictionTick() : Base;
-	const float Offset = g_Config.m_GcFastInputOffset / (float)FastInput::UNITS_PER_TICK;
+	const int RemoteBase = m_FastInputTicks > 0 && g_Config.m_ClFastInputOthers ? Client()->GetPredictionTick() : Base;
+	const float Offset = FastInput::Ticks(g_Config.m_ClFastInputAmount);
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
 		if(!m_Snap.m_aCharacters[i].m_Active)
@@ -3892,7 +3882,7 @@ void CGameClient::UpdateRenderedCharacters()
 				m_RegularLocalPos = Pos;
 
 			const bool Local = FastInput::IsLocalClient(i, m_Snap.m_LocalClientId, DummyId);
-			const bool Fast = m_FastInputTicks > 0 && (Local || g_Config.m_GcFastInputOthers);
+			const bool Fast = m_FastInputTicks > 0 && (Local || g_Config.m_ClFastInputOthers);
 			if(Fast)
 			{
 				int Tick = Local ? Base : RemoteBase;

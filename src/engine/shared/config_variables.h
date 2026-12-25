@@ -829,3 +829,7 @@ MACRO_CONFIG_STR(ClTwitchLogin, cl_twitch_login, 26, "", CFGFLAG_CLIENT | CFGFLA
 MACRO_CONFIG_STR(ClTwitchAccessToken, cl_twitch_access_token, 256, "", CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_NONTEEHISTORIC, "Twitch user access token (stored locally in client settings)")
 MACRO_CONFIG_INT(ClTwitchShow, cl_twitch_show, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the Twitch chat overlay")
 MACRO_CONFIG_INT(ClTwitchHeightOffset, cl_twitch_height_offset, 100, 0, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Height of Twitch chat above the normal game chat")
+
+MACRO_CONFIG_INT(ClFastInput, cl_fast_input, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Preview local input before the next prediction tick")
+MACRO_CONFIG_INT(ClFastInputAmount, cl_fast_input_amount, 100, 0, 500, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_HUNDREDTHS, "Visual prediction offset in ticks")
+MACRO_CONFIG_INT(ClFastInputOthers, cl_fast_input_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply fast input to other predicted players")

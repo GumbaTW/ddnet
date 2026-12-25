@@ -691,3 +691,27 @@ TEST(Console, VictimSinglePlusFanOut)
 	EXPECT_EQ(User.m_aVictims[1].first, 7);
 	EXPECT_EQ(User.m_aVictims[1].second, 2);
 }
+
+TEST(Console, HundredthsConfig)
+{
+	auto pConsole = CreateConsole(CFGFLAG_CLIENT);
+	int Value;
+	SIntConfigVariable Amount(pConsole.get(), "test_amount", SConfigVariable::VAR_INT, CFGFLAG_CLIENT | CFGFLAG_HUNDREDTHS, "Test", &Value, 100, 0, 500);
+	Amount.Register();
+	EXPECT_EQ(Value, 100);
+	pConsole->ExecuteLine("test_amount 1.30", IConsole::CLIENT_ID_UNSPECIFIED);
+	EXPECT_EQ(Value, 130);
+	char aLine[64];
+	Amount.Serialize(aLine, sizeof(aLine));
+	EXPECT_STREQ(aLine, "test_amount 1.30");
+	Amount.ResetToDefault();
+	EXPECT_EQ(Value, 100);
+	pConsole->ExecuteLine(aLine, IConsole::CLIENT_ID_UNSPECIFIED);
+	EXPECT_EQ(Value, 130);
+	pConsole->ExecuteLine("test_amount 1.316", IConsole::CLIENT_ID_UNSPECIFIED);
+	EXPECT_EQ(Value, 132);
+	pConsole->ExecuteLine("test_amount 6", IConsole::CLIENT_ID_UNSPECIFIED);
+	EXPECT_EQ(Value, 500);
+	pConsole->ExecuteLine("test_amount -0.5", IConsole::CLIENT_ID_UNSPECIFIED);
+	EXPECT_EQ(Value, 0);
+}

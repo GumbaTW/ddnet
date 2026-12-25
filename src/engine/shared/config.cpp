@@ -13,6 +13,9 @@
 #include <engine/shared/protocol.h>
 #include <engine/storage.h>
 
+#include <algorithm>
+#include <cmath>
+
 CConfig g_Config;
 
 // ----------------------- Config Variables
@@ -37,6 +40,17 @@ bool SConfigVariable::CheckReadOnly() const
 
 // -----
 
+int SIntConfigVariable::ReadValue(IConsole::IResult *pResult, int Index) const
+{
+	if(!(m_Flags & CFGFLAG_HUNDREDTHS))
+		return pResult->GetInteger(Index);
+
+	const float Value = pResult->GetFloat(Index);
+	if(!std::isfinite(Value))
+		return *m_pVariable;
+	return round_to_int(std::clamp(Value * 100.0f, (float)m_Min, (float)m_Max));
+}
+
 void SIntConfigVariable::CommandCallback(IConsole::IResult *pResult, void *pUserData)
 {
 	SIntConfigVariable *pData = static_cast<SIntConfigVariable *>(pUserData);
@@ -46,7 +60,7 @@ void SIntConfigVariable::CommandCallback(IConsole::IResult *pResult, void *pUser
 		if(pData->CheckReadOnly())
 			return;
 
-		int Value = pResult->GetInteger(0);
+		int Value = pData->ReadValue(pResult, 0);
 
 		// do clamping
 		if(pData->m_Min != pData->m_Max)
@@ -61,6 +75,10 @@ void SIntConfigVariable::CommandCallback(IConsole::IResult *pResult, void *pUser
 		if(pResult->m_ClientId != IConsole::CLIENT_ID_GAME)
 			pData->m_OldValue = Value;
 	}
+	else if(pData->m_Flags & CFGFLAG_HUNDREDTHS)
+	{
+		log_info("config", "Value: %.2f", *pData->m_pVariable / 100.0f);
+	}
 	else
 	{
 		log_info("config", "Value: %d", *pData->m_pVariable);
@@ -69,7 +87,7 @@ void SIntConfigVariable::CommandCallback(IConsole::IResult *pResult, void *pUser
 
 void SIntConfigVariable::Register()
 {
-	m_pConsole->Register(m_pScriptName, "?i", m_Flags, CommandCallback, this, m_pHelp);
+	m_pConsole->Register(m_pScriptName, (m_Flags & CFGFLAG_HUNDREDTHS) ? "?f" : "?i", m_Flags, CommandCallback, this, m_pHelp);
 }
 
 bool SIntConfigVariable::IsDefault() const
@@ -79,7 +97,10 @@ bool SIntConfigVariable::IsDefault() const
 
 void SIntConfigVariable::Serialize(char *pOut, size_t Size, int Value) const
 {
-	str_format(pOut, Size, "%s %i", m_pScriptName, Value);
+	if(m_Flags & CFGFLAG_HUNDREDTHS)
+		str_format(pOut, Size, "%s %.2f", m_pScriptName, Value / 100.0f);
+	else
+		str_format(pOut, Size, "%s %i", m_pScriptName, Value);
 }
 
 void SIntConfigVariable::Serialize(char *pOut, size_t Size) const
@@ -299,7 +320,9 @@ void CConfigManager::Init()
 
 		char aHelp[512];
 		size_t HelpSize;
-		if(Min == 0 && Max == 0)
+		if(Flags & CFGFLAG_HUNDREDTHS)
+			HelpSize = str_format(aHelp, sizeof(aHelp), "%s (default: %.2f, min: %.2f, max: %.2f)", pDesc, Default / 100.0f, Min / 100.0f, Max / 100.0f);
+		else if(Min == 0 && Max == 0)
 			HelpSize = str_format(aHelp, sizeof(aHelp), "%s (default: %d)", pDesc, Default);
 		else if(Max == 0)
 			HelpSize = str_format(aHelp, sizeof(aHelp), "%s (default: %d, min: %d)", pDesc, Default, Min);
@@ -340,7 +363,6 @@ void CConfigManager::Init()
 #define MACRO_CONFIG_STR(Name, ScriptName, Len, Def, Flags, Desc) AddStringVariable(#ScriptName, Flags, Desc, g_Config.m_##Name, Len, Def);
 
 #include "config_variables.h"
-#include "config_variables_gclient.h"
 
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
@@ -531,8 +553,8 @@ void CConfigManager::Con_Toggle(IConsole::IResult *pResult, void *pUserData)
 		if(pVariable->m_Type == SConfigVariable::VAR_INT)
 		{
 			SIntConfigVariable *pIntVariable = static_cast<SIntConfigVariable *>(pVariable);
-			const bool EqualToFirst = *pIntVariable->m_pVariable == pResult->GetInteger(1);
-			pIntVariable->SetValue(pResult->GetInteger(EqualToFirst ? 2 : 1));
+			const bool EqualToFirst = *pIntVariable->m_pVariable == pIntVariable->ReadValue(pResult, 1);
+			pIntVariable->SetValue(pIntVariable->ReadValue(pResult, EqualToFirst ? 2 : 1));
 		}
 		else if(pVariable->m_Type == SConfigVariable::VAR_COLOR)
 		{
@@ -569,7 +591,7 @@ void CConfigManager::Con_ToggleStroke(IConsole::IResult *pResult, void *pUserDat
 		}
 
 		SIntConfigVariable *pIntVariable = static_cast<SIntConfigVariable *>(pVariable);
-		pIntVariable->SetValue(pResult->GetInteger(0) == 0 ? pResult->GetInteger(3) : pResult->GetInteger(2));
+		pIntVariable->SetValue(pIntVariable->ReadValue(pResult, pResult->GetInteger(0) == 0 ? 3 : 2));
 		return;
 	}
 
