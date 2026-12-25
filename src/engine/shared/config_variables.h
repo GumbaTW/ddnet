@@ -822,3 +822,7 @@ MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG
 /*
  * Add config variables for mods below this comment to avoid merge conflicts.
  */
+
+MACRO_CONFIG_INT(ClFastInput, cl_fast_input, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Preview local input before the next prediction tick")
+MACRO_CONFIG_INT(ClFastInputAmount, cl_fast_input_amount, 100, 0, 500, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_HUNDREDTHS, "Visual prediction offset in ticks")
+MACRO_CONFIG_INT(ClFastInputOthers, cl_fast_input_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply fast input to other predicted players")

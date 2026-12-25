@@ -51,7 +51,6 @@ public:
 		Description: Desc */ \
 	char m_##Name[Len]; // Flawfinder: ignore
 #include "config_variables.h"
-#include "config_variables_gclient.h"
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
 #undef MACRO_CONFIG_STR
@@ -74,7 +73,6 @@ namespace DefaultConfig
 	/** Default value of the string config variable 'ScriptName' (see CConfig::m_##Name). */ \
 	static constexpr const char *const Name = Def;
 #include "config_variables.h"
-#include "config_variables_gclient.h"
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
 #undef MACRO_CONFIG_STR
@@ -98,7 +96,6 @@ namespace ConfigLimits
 #define MACRO_CONFIG_COL(Name, ScriptName, Def, Flags, Desc)
 #define MACRO_CONFIG_STR(Name, ScriptName, Len, Def, Flags, Desc)
 #include "config_variables.h"
-#include "config_variables_gclient.h"
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
 #undef MACRO_CONFIG_STR
@@ -122,6 +119,7 @@ enum
 	CFGFLAG_COLALPHA = 1 << 12,
 	CFGFLAG_INSENSITIVE = 1 << 13,
 	CMDFLAG_PRACTICE = 1 << 14,
+	CFGFLAG_HUNDREDTHS = 1 << 15, // Bounded integer displayed and entered with two decimal places.
 };
 
 #ifdef CONF_DEBUG
@@ -192,6 +190,8 @@ struct SIntConfigVariable : public SConfigVariable
 	}
 
 	~SIntConfigVariable() override = default;
+
+	int ReadValue(IConsole::IResult *pResult, int Index) const;
 
 	static void CommandCallback(IConsole::IResult *pResult, void *pUserData);
 	void Register() override;
