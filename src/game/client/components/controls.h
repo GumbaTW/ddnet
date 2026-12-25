@@ -38,8 +38,6 @@ public:
 	CNetObj_PlayerInput m_aInputData[NUM_DUMMIES];
 	CNetObj_PlayerInput m_aLastData[NUM_DUMMIES];
 	CNetObj_PlayerInput m_aFastInput[NUM_DUMMIES];
-	bool m_FastInputHookAction = false;
-	bool m_FastInputFireAction = false;
 	int m_aInputDirectionLeft[NUM_DUMMIES];
 	int m_aInputDirectionRight[NUM_DUMMIES];
 	int m_aShowHookColl[NUM_DUMMIES];
@@ -57,9 +55,11 @@ public:
 	int SnapInput(int *pData);
 	void ClampMousePos();
 	void ResetInput(int Dummy);
-	bool CheckNewInput();
+	bool UpdateFastInput();
 
 private:
+	int Direction(int Dummy) const;
+	CNetObj_PlayerInput BuildDummyInput(const CNetObj_PlayerInput &Local) const;
 	static void ConKeyInputState(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputCounter(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputSet(IConsole::IResult *pResult, void *pUserData);

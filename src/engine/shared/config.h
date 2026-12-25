@@ -98,6 +98,7 @@ namespace ConfigLimits
 #define MACRO_CONFIG_COL(Name, ScriptName, Def, Flags, Desc)
 #define MACRO_CONFIG_STR(Name, ScriptName, Len, Def, Flags, Desc)
 #include "config_variables.h"
+#include "config_variables_gclient.h"
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
 #undef MACRO_CONFIG_STR

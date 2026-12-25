@@ -713,11 +713,24 @@ void CGameWorld::NetObjEnd()
 	}
 }
 
-void CGameWorld::CopyWorldClean(CGameWorld *pFrom)
+void CGameWorld::CopyWorld(CGameWorld *pFrom, ECopyMode Mode)
 {
 	if(pFrom == this || !pFrom)
 		return;
 	m_IsValidCopy = false;
+	const bool Linked = Mode == ECopyMode::LINKED;
+	if(Linked)
+	{
+		m_pParent = pFrom;
+		if(m_pParent->m_pChild && m_pParent->m_pChild != this)
+			m_pParent->m_pChild->m_IsValidCopy = false;
+		pFrom->m_pChild = this;
+	}
+	else
+	{
+		// Deleting preview entities must never mark real entities as destroyed.
+		dbg_assert(!m_pParent && !m_pChild, "Preview requires a dedicated world");
+	}
 
 	m_GameTick = pFrom->m_GameTick;
 	m_pCollision = pFrom->m_pCollision;
@@ -726,7 +739,13 @@ void CGameWorld::CopyWorldClean(CGameWorld *pFrom)
 	m_pMapBugs = pFrom->m_pMapBugs;
 	m_Teams = pFrom->m_Teams;
 	m_Core.m_vSwitchers = pFrom->m_Core.m_vSwitchers;
-	m_PredictedEvents = pFrom->m_PredictedEvents;
+	if(Linked)
+		m_PredictedEvents = pFrom->m_PredictedEvents;
+	else
+	{
+		m_WorldConfig.m_PredictEvents = false;
+		m_PredictedEvents.clear();
+	}
 	// delete the previous entities
 	Clear();
 	for(int i = 0; i < MAX_CLIENTS; i++)
@@ -762,74 +781,15 @@ void CGameWorld::CopyWorldClean(CGameWorld *pFrom)
 				pCopy = new CPlasma(*((CPlasma *)pEnt));
 			if(pCopy)
 			{
-				pCopy->m_pParent = nullptr;
+				pCopy->m_pParent = Linked ? pEnt : nullptr;
 				pCopy->m_pChild = nullptr;
+				if(Linked)
+					pEnt->m_pChild = pCopy;
 				this->InsertEntity(pCopy);
 			}
 		}
 	}
-}
-
-void CGameWorld::CopyWorld(CGameWorld *pFrom)
-{
-	if(pFrom == this || !pFrom)
-		return;
-	m_IsValidCopy = false;
-	m_pParent = pFrom;
-	if(m_pParent->m_pChild && m_pParent->m_pChild != this)
-		m_pParent->m_pChild->m_IsValidCopy = false;
-	pFrom->m_pChild = this;
-
-	m_GameTick = pFrom->m_GameTick;
-	m_pCollision = pFrom->m_pCollision;
-	m_WorldConfig = pFrom->m_WorldConfig;
-	m_pTuningList = pFrom->m_pTuningList;
-	m_pMapBugs = pFrom->m_pMapBugs;
-	m_Teams = pFrom->m_Teams;
-	m_Core.m_vSwitchers = pFrom->m_Core.m_vSwitchers;
-	m_PredictedEvents = pFrom->m_PredictedEvents;
-	// delete the previous entities
-	Clear();
-	for(int i = 0; i < MAX_CLIENTS; i++)
-	{
-		m_apCharacters[i] = nullptr;
-		m_Core.m_apCharacters[i] = nullptr;
-	}
-	// copy and add the new entities
-	for(int Type = 0; Type < NUM_ENTTYPES; Type++)
-	{
-		CEntity *pLast = pFrom->m_apFirstEntityTypes[Type];
-		if(pLast)
-		{
-			while(pLast->m_pNextTypeEntity)
-			{
-				pLast = pLast->m_pNextTypeEntity;
-			}
-		}
-		for(CEntity *pEnt = pLast; pEnt; pEnt = pEnt->m_pPrevTypeEntity)
-		{
-			CEntity *pCopy = nullptr;
-			if(Type == ENTTYPE_PROJECTILE)
-				pCopy = new CProjectile(*((CProjectile *)pEnt));
-			else if(Type == ENTTYPE_LASER)
-				pCopy = new CLaser(*((CLaser *)pEnt));
-			else if(Type == ENTTYPE_DRAGGER)
-				pCopy = new CDragger(*((CDragger *)pEnt));
-			else if(Type == ENTTYPE_CHARACTER)
-				pCopy = new CCharacter(*((CCharacter *)pEnt));
-			else if(Type == ENTTYPE_PICKUP)
-				pCopy = new CPickup(*((CPickup *)pEnt));
-			else if(Type == ENTTYPE_PLASMA)
-				pCopy = new CPlasma(*((CPlasma *)pEnt));
-			if(pCopy)
-			{
-				pCopy->m_pParent = pEnt;
-				pEnt->m_pChild = pCopy;
-				this->InsertEntity(pCopy);
-			}
-		}
-	}
-	m_IsValidCopy = true;
+	m_IsValidCopy = Linked;
 }
 
 CEntity *CGameWorld::FindMatch(int ObjId, int ObjType, const void *pObjData)

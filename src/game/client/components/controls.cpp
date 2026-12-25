@@ -16,6 +16,7 @@
 #include <game/client/components/chat.h>
 #include <game/client/components/menus.h>
 #include <game/client/components/scoreboard.h>
+#include <game/client/fast_input.h>
 #include <game/client/gameclient.h>
 #include <game/collision.h>
 #include <game/localization.h>
@@ -25,8 +26,8 @@
 CControls::CControls()
 {
 	mem_zero(&m_aLastData, sizeof(m_aLastData));
-	std::fill(std::begin(m_aMouseOnAction), std::end(m_aMouseOnAction), false);
 	mem_zero(&m_aFastInput, sizeof(m_aFastInput));
+	std::fill(std::begin(m_aMouseOnAction), std::end(m_aMouseOnAction), false);
 	std::fill(std::begin(m_aMousePos), std::end(m_aMousePos), vec2(0.0f, 0.0f));
 	std::fill(std::begin(m_aMousePosOnAction), std::end(m_aMousePosOnAction), vec2(0.0f, 0.0f));
 	std::fill(std::begin(m_aTargetPos), std::end(m_aTargetPos), vec2(0.0f, 0.0f));
@@ -294,70 +295,17 @@ int CControls::SnapInput(int *pData)
 	}
 	else
 	{
-		m_FastInputHookAction = false;
-		m_FastInputFireAction = false;
+		const int Local = g_Config.m_ClDummy;
+		if(FastInput::SetTarget(m_aInputData[Local], m_aMousePos[Local], m_aMousePosOnAction[Local], g_Config.m_ClSubTickAiming))
+			m_aMousePos[Local].x = 1;
+		if(g_Config.m_ClSubTickAiming)
+			m_aMousePosOnAction[Local] = vec2(0, 0);
+		m_aInputData[Local].m_Direction = Direction(Local);
 
-		m_aInputData[g_Config.m_ClDummy].m_TargetX = (int)m_aMousePos[g_Config.m_ClDummy].x;
-		m_aInputData[g_Config.m_ClDummy].m_TargetY = (int)m_aMousePos[g_Config.m_ClDummy].y;
-
-		if(g_Config.m_ClSubTickAiming && m_aMousePosOnAction[g_Config.m_ClDummy] != vec2(0.0f, 0.0f))
+		if(g_Config.m_ClDummyCopyMoves || g_Config.m_ClDummyControl)
 		{
-			m_aInputData[g_Config.m_ClDummy].m_TargetX = (int)m_aMousePosOnAction[g_Config.m_ClDummy].x;
-			m_aInputData[g_Config.m_ClDummy].m_TargetY = (int)m_aMousePosOnAction[g_Config.m_ClDummy].y;
-			m_aMousePosOnAction[g_Config.m_ClDummy] = vec2(0.0f, 0.0f);
-		}
-
-		if(!m_aInputData[g_Config.m_ClDummy].m_TargetX && !m_aInputData[g_Config.m_ClDummy].m_TargetY)
-		{
-			m_aInputData[g_Config.m_ClDummy].m_TargetX = 1;
-			m_aMousePos[g_Config.m_ClDummy].x = 1;
-		}
-
-		// set direction
-		m_aInputData[g_Config.m_ClDummy].m_Direction = 0;
-		if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])
-			m_aInputData[g_Config.m_ClDummy].m_Direction = -1;
-		if(!m_aInputDirectionLeft[g_Config.m_ClDummy] && m_aInputDirectionRight[g_Config.m_ClDummy])
-			m_aInputData[g_Config.m_ClDummy].m_Direction = 1;
-
-		// dummy copy moves
-		if(g_Config.m_ClDummyCopyMoves)
-		{
-			CNetObj_PlayerInput *pDummyInput = &GameClient()->m_DummyInput;
-
-			// Don't copy any input to dummy when spectating others
-			if(!GameClient()->m_Snap.m_SpecInfo.m_Active || GameClient()->m_Snap.m_SpecInfo.m_SpectatorId < 0)
-			{
-				pDummyInput->m_Direction = m_aInputData[g_Config.m_ClDummy].m_Direction;
-				pDummyInput->m_Hook = m_aInputData[g_Config.m_ClDummy].m_Hook;
-				pDummyInput->m_Jump = m_aInputData[g_Config.m_ClDummy].m_Jump;
-				pDummyInput->m_PlayerFlags = m_aInputData[g_Config.m_ClDummy].m_PlayerFlags;
-				pDummyInput->m_TargetX = m_aInputData[g_Config.m_ClDummy].m_TargetX;
-				pDummyInput->m_TargetY = m_aInputData[g_Config.m_ClDummy].m_TargetY;
-				pDummyInput->m_WantedWeapon = m_aInputData[g_Config.m_ClDummy].m_WantedWeapon;
-
-				if(!g_Config.m_ClDummyControl)
-					pDummyInput->m_Fire += m_aInputData[g_Config.m_ClDummy].m_Fire - m_aLastData[g_Config.m_ClDummy].m_Fire;
-
-				pDummyInput->m_NextWeapon += m_aInputData[g_Config.m_ClDummy].m_NextWeapon - m_aLastData[g_Config.m_ClDummy].m_NextWeapon;
-				pDummyInput->m_PrevWeapon += m_aInputData[g_Config.m_ClDummy].m_PrevWeapon - m_aLastData[g_Config.m_ClDummy].m_PrevWeapon;
-			}
-
-			m_aInputData[!g_Config.m_ClDummy] = *pDummyInput;
-		}
-
-		if(g_Config.m_ClDummyControl)
-		{
-			CNetObj_PlayerInput *pDummyInput = &GameClient()->m_DummyInput;
-			pDummyInput->m_Jump = g_Config.m_ClDummyJump;
-
-			if(g_Config.m_ClDummyFire)
-				pDummyInput->m_Fire = g_Config.m_ClDummyFire;
-			else if((pDummyInput->m_Fire & 1) != 0)
-				pDummyInput->m_Fire++;
-
-			pDummyInput->m_Hook = g_Config.m_ClDummyHook;
-			m_aInputData[!g_Config.m_ClDummy] = *pDummyInput;
+			GameClient()->m_DummyInput = BuildDummyInput(m_aInputData[Local]);
+			m_aInputData[!Local] = GameClient()->m_DummyInput;
 		}
 
 		// stress testing
@@ -530,70 +478,54 @@ float CControls::GetMaxMouseDistance() const
 	return std::min(FollowFactor != 0.0f ? CameraMaxDistance / FollowFactor + DeadZone : MaxDistance, MaxDistance);
 }
 
-bool CControls::CheckNewInput()
+int CControls::Direction(int Dummy) const
 {
-	bool NewInput[2] = {};
-	for(int Dummy = 0; Dummy < NUM_DUMMIES; Dummy++)
+	return (m_aInputDirectionRight[Dummy] != 0) - (m_aInputDirectionLeft[Dummy] != 0);
+}
+
+CNetObj_PlayerInput CControls::BuildDummyInput(const CNetObj_PlayerInput &Local) const
+{
+	CNetObj_PlayerInput Dummy = GameClient()->m_DummyInput;
+	const auto &Spec = GameClient()->m_Snap.m_SpecInfo;
+	if(g_Config.m_ClDummyCopyMoves && (!Spec.m_Active || Spec.m_SpectatorId < 0))
 	{
-		CNetObj_PlayerInput TestInput = m_aInputData[Dummy];
-		if(Dummy == g_Config.m_ClDummy)
-		{
-			TestInput.m_Direction = 0;
-			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
-				TestInput.m_Direction = -1;
-			if(!m_aInputDirectionLeft[Dummy] && m_aInputDirectionRight[Dummy])
-				TestInput.m_Direction = 1;
-		}
-
-		if(m_aFastInput[Dummy].m_Direction != TestInput.m_Direction)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_Hook != TestInput.m_Hook)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_Fire != TestInput.m_Fire)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_Jump != TestInput.m_Jump)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_NextWeapon != TestInput.m_NextWeapon)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_PrevWeapon != TestInput.m_PrevWeapon)
-			NewInput[Dummy] = true;
-		if(m_aFastInput[Dummy].m_WantedWeapon != TestInput.m_WantedWeapon)
-			NewInput[Dummy] = true;
-
-		bool SetMousePos = false;
-		// Avoid mispredicted hooks and fires on the first tick they activate
-		// before we know the mouse position that was actually sent to the server.
-		if(Dummy == g_Config.m_ClDummy)
-		{
-			if(m_aFastInput[Dummy].m_Hook == 0 && TestInput.m_Hook == 1)
-			{
-				m_FastInputHookAction = true;
-				SetMousePos = true;
-			}
-			if(m_aFastInput[Dummy].m_Fire != TestInput.m_Fire && TestInput.m_Fire % 2 == 1)
-			{
-				m_FastInputFireAction = true;
-				SetMousePos = true;
-			}
-			if(!m_FastInputHookAction && !m_FastInputFireAction)
-			{
-				SetMousePos = true;
-			}
-		}
-
-		if(SetMousePos)
-		{
-			TestInput.m_TargetX = (int)m_aMousePos[Dummy].x;
-			TestInput.m_TargetY = (int)m_aMousePos[Dummy].y;
-		}
-		else
-		{
-			TestInput.m_TargetX = m_aFastInput[Dummy].m_TargetX;
-			TestInput.m_TargetY = m_aFastInput[Dummy].m_TargetY;
-		}
-
-		m_aFastInput[Dummy] = TestInput;
+		const auto &Last = m_aLastData[g_Config.m_ClDummy];
+		Dummy.m_Direction = Local.m_Direction;
+		Dummy.m_Hook = Local.m_Hook;
+		Dummy.m_Jump = Local.m_Jump;
+		Dummy.m_PlayerFlags = Local.m_PlayerFlags;
+		Dummy.m_TargetX = Local.m_TargetX;
+		Dummy.m_TargetY = Local.m_TargetY;
+		Dummy.m_WantedWeapon = Local.m_WantedWeapon;
+		if(!g_Config.m_ClDummyControl)
+			Dummy.m_Fire += Local.m_Fire - Last.m_Fire;
+		Dummy.m_NextWeapon += Local.m_NextWeapon - Last.m_NextWeapon;
+		Dummy.m_PrevWeapon += Local.m_PrevWeapon - Last.m_PrevWeapon;
 	}
 
-	return NewInput[0] || NewInput[1];
+	if(g_Config.m_ClDummyControl)
+	{
+		Dummy.m_Jump = g_Config.m_ClDummyJump;
+		if(g_Config.m_ClDummyFire)
+			Dummy.m_Fire = g_Config.m_ClDummyFire;
+		else if(Dummy.m_Fire & 1)
+			Dummy.m_Fire++;
+		Dummy.m_Hook = g_Config.m_ClDummyHook;
+	}
+	return Dummy;
+}
+
+bool CControls::UpdateFastInput()
+{
+	// Sample without consuming the press-time aim or advancing dummy counters.
+	const int Local = g_Config.m_ClDummy;
+	CNetObj_PlayerInput Input = m_aInputData[Local];
+	Input.m_Direction = Direction(Local);
+	FastInput::SetTarget(Input, m_aMousePos[Local], m_aMousePosOnAction[Local], g_Config.m_ClSubTickAiming);
+	const auto Dummy = g_Config.m_ClDummyHammer ? GameClient()->m_HammerInput : BuildDummyInput(Input);
+	const bool Changed = FastInput::HasChanged(m_aFastInput[Local], Input, m_aLastData[Local]) ||
+			     FastInput::HasChanged(m_aFastInput[!Local], Dummy, GameClient()->m_DummyInput);
+	m_aFastInput[Local] = Input;
+	m_aFastInput[!Local] = Dummy;
+	return Changed;
 }

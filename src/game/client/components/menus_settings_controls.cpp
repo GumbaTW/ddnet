@@ -584,40 +584,11 @@ void CMenusSettingsControls::RenderSettingsMouse(CUIRect View)
 		&CUi::ms_LogarithmicScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE | CUi::SCROLLBAR_OPTION_DELAYUPDATE);
 }
 
-static bool DoDecimalScrollbarOption(CUi *pUi, const void *pId, int *pOption, const CUIRect *pRect, const char *pStr, int Min, int Max, int Scale, const IScrollbarScale *pScale, unsigned Flags, const char *pSuffix)
-{
-	const bool NoClampValue = Flags & CUi::SCROLLBAR_OPTION_NOCLAMPVALUE;
-
-	int Value = *pOption;
-	char aBuf[256];
-	str_format(aBuf, sizeof(aBuf), "%s: %.2f%s", pStr, Value / (float)Scale, pSuffix);
-
-	if(NoClampValue)
-		Value = std::clamp(Value, Min, Max);
-
-	CUIRect Label, ScrollBar;
-	pRect->VSplitMid(&Label, &ScrollBar, std::min(10.0f, pRect->w * 0.05f));
-
-	const float FontSize = Label.h * CUi::ms_FontmodHeight * 0.8f;
-	pUi->DoLabel(&Label, aBuf, FontSize, TEXTALIGN_ML);
-
-	Value = pScale->ToAbsolute(pUi->DoScrollbarH(pId, &ScrollBar, pScale->ToRelative(Value, Min, Max)), Min, Max);
-	if(NoClampValue && ((Value == Min && *pOption < Min) || (Value == Max && *pOption > Max)))
-		Value = *pOption;
-
-	if(*pOption != Value)
-	{
-		*pOption = Value;
-		return true;
-	}
-	return false;
-}
-
 float CMenusSettingsControls::MeasureSettingsFastInputHeight() const
 {
 	float Height = BUTTON_HEIGHT;
 	if(g_Config.m_GcFastInput)
-		Height += 3.0f * (BUTTON_HEIGHT + BUTTON_SPACING);
+		Height += 2.0f * (BUTTON_HEIGHT + BUTTON_SPACING);
 	return Height;
 }
 
@@ -632,24 +603,17 @@ void CMenusSettingsControls::RenderSettingsFastInput(CUIRect View)
 	if(!WasEnabled)
 		return;
 
-	GameClient()->m_Menus.DoLine_RadioMenu(View, Localize("Style"),
-		m_vFastInputModeButtonContainers,
-		{Localize("Classic", "Fast input style"), Localize("Aggressive", "Fast input style")},
-		{0, 1},
-		g_Config.m_GcFastInputMode);
-
 	View.HSplitTop(BUTTON_SPACING, nullptr, &View);
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
-	if(g_Config.m_GcFastInputMode == 1)
-	{
-		DoDecimalScrollbarOption(Ui(), &g_Config.m_GcFastInputTicks, &g_Config.m_GcFastInputTicks, &Button, Localize("Amount"), 0, 200, 100, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, " ticks");
-		Ui()->DoToolTip(&g_Config.m_GcFastInputTicks, &Button, Localize("Aggressive fast input predicts this many ticks ahead and repredicts every frame."));
-	}
-	else
-	{
-		Ui()->DoScrollbarOption(&g_Config.m_GcFastInputAmount, &g_Config.m_GcFastInputAmount, &Button, Localize("Amount"), 1, 40, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, " ms");
-		Ui()->DoToolTip(&g_Config.m_GcFastInputAmount, &Button, Localize("Classic fast input adds this many milliseconds of prediction."));
-	}
+	CUIRect Label, Slider;
+	Button.VSplitMid(&Label, &Slider, 5.0f);
+	int &Offset = g_Config.m_GcFastInputOffset;
+	char aLabel[128];
+	str_format(aLabel, sizeof(aLabel), "%s: %.1f ms (%.3f %s)", Localize("Offset"), Offset / 10.0f, Offset / (float)FastInput::UNITS_PER_TICK, Localize("ticks"));
+	Ui()->DoLabel(&Label, aLabel, Label.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_ML);
+	const int Max = ConfigLimits::GcFastInputOffset.m_Max;
+	Offset = round_to_int(Ui()->DoScrollbarH(&Offset, &Slider, Offset / (float)Max) * Max);
+	Ui()->DoToolTip(&Offset, &Button, Localize("Higher offsets show movement earlier but can cause larger corrections."));
 
 	View.HSplitTop(BUTTON_SPACING, nullptr, &View);
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
