@@ -83,7 +83,6 @@ private:
 	float MeasureSettingsMouseHeight() const;
 	void RenderSettingsMouse(CUIRect View);
 
-	std::vector<CButtonContainer> m_vFastInputModeButtonContainers = {{}, {}};
 	float MeasureSettingsFastInputHeight() const;
 	void RenderSettingsFastInput(CUIRect View);
 

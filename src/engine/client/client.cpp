@@ -2991,13 +2991,6 @@ void CClient::Update()
 					// send input
 					SendInput();
 				}
-
-				// Track inputs and settings even while disabled so re-enabling
-				// prediction cannot reuse a stale sample horizon.
-				if(GameClient()->CheckNewInput() && g_Config.m_GcFastInput)
-				{
-					Repredict = true;
-				}
 			}
 
 			// only do sane predictions

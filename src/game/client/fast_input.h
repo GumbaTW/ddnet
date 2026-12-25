@@ -6,10 +6,20 @@
 #include <base/vmath.h>
 #include <game/gamecore.h>
 
+#include <array>
 #include <cmath>
 
 namespace FastInput
 {
+// One DDNet tick is 200 tenths of a millisecond.
+constexpr int UNITS_PER_TICK = 10000 / SERVER_TICK_SPEED;
+constexpr int MAX_TICKS = 5;
+
+constexpr int LegacyOffset(int Mode, int Milliseconds, int Hundredths)
+{
+	return Mode == 1 ? Hundredths * UNITS_PER_TICK / 100 : Milliseconds * 10;
+}
+
 inline int ExtraTicks(float Offset)
 {
 	return Offset > 0.0f ? (int)std::ceil(Offset) : 0;
@@ -31,33 +41,60 @@ inline bool IsLocalClient(int ClientId, int LocalId, int DummyId)
 	return ClientId >= 0 && (ClientId == LocalId || ClientId == DummyId);
 }
 
-inline bool IsValidSample(int Tick, int MinimumTick, int MaximumTick, const int (&aPredTicks)[200])
+struct CFrame
 {
-	return Tick > 0 && Tick - 1 >= MinimumTick && Tick <= MaximumTick &&
-	       aPredTicks[(Tick - 1) % 200] == Tick - 1 && aPredTicks[Tick % 200] == Tick;
-}
+	int m_Tick = -1;
+	vec2 m_Pos{};
+	vec2 m_HookPos{};
+	int m_HookState = 0;
+	int m_HookedPlayer = -1;
 
-inline CNetObj_PlayerInput PrepareInput(CNetObj_PlayerInput Input, const CNetObj_PlayerInput &Previous, const CNetObj_PlayerInput &LastSent, vec2 MousePos, vec2 ActionPos, bool Active, bool SubTickAiming)
-{
-	// The inactive tee already has its own stored target; the active mouse
-	// position and its press-time aim lock must not replace that target.
-	if(!Active)
-		return Input;
-
-	const bool UnsentHook = Input.m_Hook && !LastSent.m_Hook;
-	const bool UnsentFire = CountInput(LastSent.m_Fire, Input.m_Fire).m_Presses > 0;
-	if(SubTickAiming && (UnsentHook || UnsentFire))
+	static CFrame FromCore(int Tick, const CCharacterCore &Core)
 	{
-		if(ActionPos != vec2(0, 0))
-			MousePos = ActionPos;
-		else if(Input.m_Hook == Previous.m_Hook && Input.m_Fire == Previous.m_Fire)
-			MousePos = vec2(Previous.m_TargetX, Previous.m_TargetY);
+		return {Tick, Core.m_Pos, Core.m_HookPos, Core.m_HookState, Core.HookedPlayer()};
 	}
-	Input.m_TargetX = (int)MousePos.x;
-	Input.m_TargetY = (int)MousePos.y;
-	if(Input.m_TargetX == 0 && Input.m_TargetY == 0)
-		Input.m_TargetX = 1;
-	return Input;
+};
+
+struct CHistory
+{
+	std::array<CFrame, 200> m_aRegular;
+	std::array<CFrame, MAX_TICKS> m_aFuture;
+
+	void Add(int Tick, const CCharacterCore &Core)
+	{
+		m_aRegular[Tick % m_aRegular.size()] = CFrame::FromCore(Tick, Core);
+	}
+
+	// A correction can rebuild the very same tick. The caller invalidates
+	// the entire future on each regular prediction and refills every slot.
+	bool Sample(int Tick, float Intra, int Minimum, int Base, int FutureTicks, CFrame &Result) const
+	{
+		if(Tick <= 0 || Tick - 1 < Minimum || Tick > Base + FutureTicks || Tick > Base + MAX_TICKS)
+			return false;
+		const auto Frame = [&](int T) -> const CFrame & {
+			return T > Base ? m_aFuture[T - Base - 1] : m_aRegular[T % m_aRegular.size()];
+		};
+		const CFrame &Prev = Frame(Tick - 1);
+		const CFrame &Cur = Frame(Tick);
+		if(Prev.m_Tick != Tick - 1 || Cur.m_Tick != Tick)
+			return false;
+		Result = Cur;
+		Result.m_Pos = mix(Prev.m_Pos, Cur.m_Pos, Intra);
+		Result.m_HookPos = mix(Prev.m_HookState > 0 ? Prev.m_HookPos : Prev.m_Pos, Cur.m_HookPos, Intra);
+		return true;
+	}
+};
+
+// Returns whether SnapInput also needs to correct the stored mouse position.
+inline bool SetTarget(CNetObj_PlayerInput &Input, vec2 MousePos, vec2 ActionPos, bool SubTickAiming)
+{
+	const vec2 Target = SubTickAiming && ActionPos != vec2(0, 0) ? ActionPos : MousePos;
+	Input.m_TargetX = (int)Target.x;
+	Input.m_TargetY = (int)Target.y;
+	if(Input.m_TargetX || Input.m_TargetY)
+		return false;
+	Input.m_TargetX = 1;
+	return true;
 }
 
 inline bool HasChanged(const CNetObj_PlayerInput &Previous, const CNetObj_PlayerInput &Input, const CNetObj_PlayerInput &LastSent)

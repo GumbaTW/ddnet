@@ -55,9 +55,11 @@ public:
 	int SnapInput(int *pData);
 	void ClampMousePos();
 	void ResetInput(int Dummy);
-	bool CheckNewInput();
+	bool UpdateFastInput();
 
 private:
+	int Direction(int Dummy) const;
+	CNetObj_PlayerInput BuildDummyInput(const CNetObj_PlayerInput &Local) const;
 	static void ConKeyInputState(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputCounter(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputSet(IConsole::IResult *pResult, void *pUserData);
