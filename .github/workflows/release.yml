@@ -46,7 +46,7 @@ jobs:
             cmake-args: -A x64 -DEXCEPTION_HANDLING=ON -DVULKAN=ON
             package-glob: "*-win64.zip"
           - name: macos
-            os: macos-latest
+            os: macos-15
             cmake-args: -G Ninja -DPREFER_BUNDLED_LIBS=ON -DIPO=ON
             package-glob: "*-macos.dmg"
 
