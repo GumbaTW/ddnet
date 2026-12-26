@@ -11,6 +11,10 @@ on:
         required: false
         default: ""
         type: string
+      source_tag:
+        description: "Build packages from an existing GClient tag using this workflow."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -50,6 +54,7 @@ jobs:
     - uses: actions/checkout@v5
       if: env.BUILD_THIS == 'true'
       with:
+        ref: ${{ inputs.source_tag }}
         submodules: recursive
 
     - name: Prepare Linux
@@ -138,11 +143,13 @@ jobs:
 
     - name: Rename package
       if: env.BUILD_THIS == 'true'
+      env:
+        SOURCE_TAG: ${{ inputs.source_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
       shell: bash
       run: |
         cd release/artifacts
-        if [ "${{ github.ref_type }}" = "tag" ]; then
-          version="${GITHUB_REF_NAME#gclient-}"
+        if [ -n "$SOURCE_TAG" ]; then
+          version="${SOURCE_TAG#gclient-}"
         else
           version="dev-${GITHUB_SHA::7}"
         fi
